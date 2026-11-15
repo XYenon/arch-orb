@@ -67,9 +67,11 @@ RUN if [ "${ARCH_MIRROR}" = "https://geo.mirror.pkgbuild.com" ]; then \
  && pacman -S --noconfirm --needed sudo shadow \
  && groupadd -g 1000 user \
  && (getent group wheel >/dev/null || groupadd wheel) \
- && useradd -u 1000 -g user -G wheel -m -d /home/user -s /bin/bash user \
+ && (getent group docker >/dev/null || groupadd -r docker) \
+ && useradd -u 1000 -g user -G wheel,docker -m -d /home/user -s /bin/bash user \
  && install -d -o user -g user -m 0755 \
-      /home/user/.amp/bin /home/user/.config /home/user/.local /home/user/.cache \
+      /home/user/.amp/bin /home/user/.agent-browser /home/user/.config/amp \
+      /home/user/.local/share/amp/bin /home/user/.cache \
  && (grep -q '^@includedir /etc/sudoers.d' /etc/sudoers \
       || printf '@includedir /etc/sudoers.d\n' >> /etc/sudoers) \
  && printf 'user ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/99-user \
@@ -78,17 +80,18 @@ RUN if [ "${ARCH_MIRROR}" = "https://geo.mirror.pkgbuild.com" ]; then \
  && printf '%s\n' \
       'export AMP_BIN_DIR="${AMP_BIN_DIR:-$HOME/.amp/bin}"' \
       'export PATH="$HOME/.amp/bin:$HOME/.local/bin:$PATH"' \
+      'export PS1='\''\[\e[01;36m\]\w\[\e[00m\]\$ '\''' \
       > /home/user/.bashrc \
  && chown -R user:user /home/user \
  && pacman -S --noconfirm --needed paru \
  && su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; printf "y\ny\ny\ny\n" | paru -Scc'
+      'set -e; export HOME=/home/user USER=user LOGNAME=user; yes | paru -Scc'
 
 # paru owns the rest of package management. The base is already current from the
 # layer above, so this only installs the orb contract and Desktop packages and
 # clears the cache afterwards.
 RUN su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; paru -S --noconfirm --needed bash coreutils util-linux ca-certificates git sudo shadow systemd ncurses nodejs npm tmux curl wget ripgrep openssh github-cli jq procps-ng findutils which tar gzip xz zstd unzip python python-pip dpkg openssl base-devel libarchive xorg-xwayland dbus gsettings-desktop-schemas xsettingsd wlr-randr pulseaudio ffmpeg ttf-dejavu ttf-liberation adwaita-icon-theme fontconfig seatd libdisplay-info libliftoff libinput xcb-util-wm libxml2 mesa libxkbcommon labwc swaybg foot gtk3 at-spi2-core nss nspr libcups alsa-lib expat glib2 cairo pango libx11 libxcb libxcomposite libxdamage libxext libxfixes libxrandr libxrender libxss libxtst libxi libxcursor libxshmfence vulkan-icd-loader xdg-utils pciutils bun pnpm yarn corepack uv glab imagemagick websocat vim; printf "y\ny\ny\ny\n" | paru -Scc'
+      'set -e; export HOME=/home/user USER=user LOGNAME=user; paru -S --noconfirm --needed bash coreutils util-linux ca-certificates git sudo shadow systemd ncurses nodejs npm tmux curl wget ripgrep openssh github-cli jq procps-ng findutils which tar gzip xz zstd unzip python python-pip dpkg openssl base-devel libarchive xorg-xwayland dbus gsettings-desktop-schemas xsettingsd wlr-randr pulseaudio ffmpeg ttf-dejavu ttf-liberation adwaita-icon-theme fontconfig seatd libdisplay-info libliftoff libinput xcb-util-wm libxml2 mesa libxkbcommon labwc swaybg foot gtk3 at-spi2-core nss nspr libcups alsa-lib expat glib2 cairo pango libx11 libxcb libxcomposite libxdamage libxext libxfixes libxrandr libxrender libxss libxtst libxi libxcursor libxshmfence vulkan-icd-loader xdg-utils pciutils lsof fzf bc time bind docker bun pnpm yarn corepack uv glab imagemagick websocat vim; yes | paru -Scc'
 
 # Chrome comes from the AUR in its own layer: it is the part most likely to need
 # a fix, and a separate layer keeps those fixes from re-downloading the packages
@@ -98,7 +101,7 @@ RUN su -s /bin/bash user -c \
 # removes the package cache, but paru keeps its AUR clone, so that directory is
 # deleted here too and nothing historical is baked into the image.
 RUN su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; printf "1\n" | paru -S --noconfirm --needed --skipreview --cleanafter --removemake google-chrome; printf "y\ny\ny\ny\n" | paru -Scc' \
+      'set -e; export HOME=/home/user USER=user LOGNAME=user; printf "1\n" | paru -S --noconfirm --needed --skipreview --cleanafter --removemake google-chrome; yes | paru -Scc' \
  && rm -rf /home/user/.cache/paru \
  && ln -sf /usr/bin/google-chrome-stable /usr/bin/google-chrome \
  && chown root:root /opt/google/chrome/chrome-sandbox \
@@ -107,15 +110,19 @@ RUN su -s /bin/bash user -c \
 
 # Install Nix with its official single-user installer. The installer creates a
 # user-owned /nix store and profile; recreate the same /usr/local/bin/nix*
-# symlinks and nix.conf that Amp's image uses. This depends on nothing from
-# Amp's image, so it sits above the copies to keep its minutes out of the way of
-# edits to them.
+# symlinks (excluding nix-daemon) and nix.conf that Amp's image uses, while
+# /etc/profile.d/nix.sh is copied from Amp's image below instead of modifying
+# ~/.bash_profile. This depends on nothing from Amp's image, so it sits above
+# the copies to keep its minutes out of the way of edits to them.
 RUN su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; curl -fsSL https://nixos.org/nix/install -o /tmp/nix-install.sh; sh /tmp/nix-install.sh --no-daemon --no-channel-add' \
+      'set -e; export HOME=/home/user USER=user LOGNAME=user; curl -fsSL https://nixos.org/nix/install -o /tmp/nix-install.sh; sh /tmp/nix-install.sh --no-daemon --no-channel-add --no-modify-profile; rm -f /tmp/nix-install.sh' \
  && chgrp user /nix \
  && install -d /etc/nix \
  && printf 'experimental-features = nix-command flakes\n' > /etc/nix/nix.conf \
- && ln -sf /home/user/.nix-profile/bin/* /usr/local/bin/ \
+ && for bin in /home/user/.nix-profile/bin/nix*; do \
+      name="$(basename "$bin")"; \
+      [ "$name" = nix-daemon ] || ln -sf "/home/user/.nix-profile/bin/$name" "/usr/local/bin/$name"; \
+    done \
  && chown -R user:user /nix /home/user/.local/state/nix \
  && su -s /bin/bash user -c 'export HOME=/home/user; nix --version; nix-shell --version'
 
@@ -146,16 +153,25 @@ RUN mkdir -p /tmp/compat \
  && chown -R root:root /opt/amp-wayland \
  && chmod -R a+rX /opt/amp-wayland
 
-COPY --from=amp /home/user/.amp/bin/amp /home/user/.amp/bin/amp
-COPY --from=amp /home/user/.tmux.conf /home/user/.tmux.conf
-COPY --from=amp /usr/local/bin/tmux-sync-env /usr/local/bin/tmux-sync-env
+COPY --from=amp --chown=user:user --chmod=0755 /home/user/.amp/bin/amp /home/user/.amp/bin/amp
+COPY --from=amp --chown=user:user --chmod=0644 /home/user/.bashrc /home/user/.bashrc
+COPY --from=amp --chown=user:user --chmod=0644 /home/user/.tmux.conf /home/user/.tmux.conf
+COPY --from=amp --chown=user:user --chmod=0644 /home/user/.agent-browser/config.json /home/user/.agent-browser/config.json
+COPY --from=amp --chown=user:user --chmod=0644 /home/user/.config/amp/AGENTS.md /home/user/.config/amp/AGENTS.md
+COPY --from=amp --chown=user:user --chmod=0644 /home/user/.local/share/amp/session.json /home/user/.local/share/amp/session.json
+COPY --from=amp --chmod=0755 /usr/local/bin/tmux-sync-env /usr/local/bin/tmux-sync-env
+COPY --from=amp --chmod=0644 /etc/docker/daemon.json /etc/docker/daemon.json
+COPY --from=amp --chmod=0644 /etc/profile.d/nix.sh /etc/profile.d/nix.sh
 COPY --from=amp /usr/local/lib/node_modules/agent-browser/package.json /usr/local/lib/node_modules/agent-browser/package.json
-COPY --from=amp /usr/local/lib/node_modules/agent-browser/bin/agent-browser.js /usr/local/lib/node_modules/agent-browser/bin/agent-browser.js
-COPY --from=amp /usr/local/lib/node_modules/agent-browser/bin/agent-browser-linux-x64 /usr/local/lib/node_modules/agent-browser/bin/agent-browser-linux-x64
+COPY --from=amp --chmod=0755 /usr/local/lib/node_modules/agent-browser/bin/agent-browser.js /usr/local/lib/node_modules/agent-browser/bin/agent-browser.js
+COPY --from=amp --chmod=0755 /usr/local/lib/node_modules/agent-browser/bin/agent-browser-linux-x64 /usr/local/lib/node_modules/agent-browser/bin/agent-browser-linux-x64
 COPY --from=amp /usr/local/lib/node_modules/agent-browser/bin/.install-method /usr/local/lib/node_modules/agent-browser/bin/.install-method
 COPY --from=amp /usr/local/lib/node_modules/agent-browser/skills /usr/local/lib/node_modules/agent-browser/skills
 COPY --from=amp /usr/local/lib/node_modules/agent-browser/skill-data /usr/local/lib/node_modules/agent-browser/skill-data
 COPY --from=amp /usr/local/lib/node_modules/agent-browser/scripts /usr/local/lib/node_modules/agent-browser/scripts
+COPY --from=amp /usr/local/lib/node_modules/agent-browser/cli/src/native/a11y/LICENSE-axe-core.txt \
+     /usr/local/lib/node_modules/agent-browser/cli/src/native/a11y/LICENSE-axe-core-THIRD-PARTY.txt \
+     /usr/local/lib/node_modules/agent-browser/cli/src/native/a11y/
 
 # Amp's headless systemd units and helper scripts come from the official image.
 # Docker-backed orbs boot the container with `sleep infinity`, so systemd never
@@ -165,17 +181,17 @@ COPY --from=amp /etc/systemd/system/amp.slice /etc/systemd/system/amp-control.sl
      /etc/systemd/system/amp-headless-bootstrap.service /etc/systemd/system/amp-headless-env.service \
      /etc/systemd/system/amp-headless-env.path /etc/systemd/system/websocat.service \
      /etc/systemd/system/
-COPY --from=amp /usr/local/bin/amp-headless-apply-env /usr/local/bin/amp-headless-update-binary \
+COPY --from=amp --chmod=0755 /usr/local/bin/amp-headless-apply-env /usr/local/bin/amp-headless-update-binary \
      /usr/local/bin/amp-run-workload /usr/local/bin/amp-validate-workload-cgroups \
      /usr/local/bin/
-COPY --from=amp /home/user/.amp/prepared-headless-release /home/user/.amp/prepared-headless-release
+COPY --from=amp --chown=user:user --chmod=0644 /home/user/.amp/prepared-headless-release /home/user/.amp/prepared-headless-release
 
 # Arch names the SSH unit sshd.service and installs websocat to /usr/bin, so the
 # copied websocat unit is pointed at those, and the drop-in that keeps sshd in
 # amp-control.slice is recreated for sshd.service. Enabled units mirror the
 # official image: the headless executor itself is enabled at runtime, not here.
-# The permission fixes for the copies above live here too, so tuning them never
-# rebuilds a download.
+# Ownership and permissions for copied files are set on COPY above so this RUN
+# layer only creates unit overrides and symlinks without copying up large files.
 RUN sed -i 's/ssh\.service/sshd.service/g' /etc/systemd/system/websocat.service \
  && install -d /etc/systemd/system/sshd.service.d \
  && printf '[Service]\nSlice=amp-control.slice\n' \
@@ -188,16 +204,8 @@ RUN sed -i 's/ssh\.service/sshd.service/g' /etc/systemd/system/websocat.service 
  && ln -sf /etc/systemd/system/websocat.service \
       /etc/systemd/system/multi-user.target.wants/websocat.service \
  && ln -sf /usr/bin/websocat /usr/local/bin/websocat \
- && chmod 0755 /usr/local/bin/amp-headless-apply-env /usr/local/bin/amp-headless-update-binary \
-      /usr/local/bin/amp-run-workload /usr/local/bin/amp-validate-workload-cgroups \
- && chown user:user /home/user/.amp/prepared-headless-release \
- && chmod 0644 /home/user/.amp/prepared-headless-release \
- && chown -R root:root /usr/local/lib/node_modules/agent-browser \
- && chmod -R a+rX /usr/local/lib/node_modules/agent-browser \
- && chmod 0755 /usr/local/lib/node_modules/agent-browser/bin/agent-browser-linux-x64 \
- && chmod 0755 /usr/local/bin/tmux-sync-env \
- && chown user:user /home/user/.amp/bin/amp /home/user/.tmux.conf \
- && chmod 0755 /home/user/.amp/bin/amp \
+ && ln -sf /home/user/.amp/bin/amp /home/user/.local/share/amp/bin/amp \
+ && chown -h user:user /home/user/.local/share/amp/bin/amp \
  && ln -sf /home/user/.amp/bin/amp /usr/local/bin/amp \
  && ln -sf /usr/local/lib/node_modules/agent-browser/bin/agent-browser-linux-x64 /usr/local/bin/agent-browser
 

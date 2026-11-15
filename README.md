@@ -67,17 +67,22 @@ This image targets `x86_64`. The Dockerfile and `verify.sh` are x86_64-specific
   (including `labwc`, `waymote-gateway`, and `waymote-streamd`), Google Chrome
   (AUR), Xwayland, dbus, gsettings-desktop-schemas, xsettingsd, wlr-randr,
   PulseAudio, ffmpeg, and DejaVu/Liberation fonts.
-- **Amp Integration**: Amp CLI at `/usr/local/bin/amp` (symlink to the updatable
-  `/home/user/.amp/bin/amp`), `agent-browser`, headless systemd units, and helper
-  scripts.
-- **Developer Tools**: bun, pnpm, yarn, corepack, uv, glab, gh, ripgrep, vim,
-  websocat, ImageMagick (`magick`), and OpenSSH (with SSH commit signing).
+- **Amp Integration**: Amp CLI at `/usr/local/bin/amp` and
+  `/home/user/.local/share/amp/bin/amp` (symlinks to the updatable
+  `/home/user/.amp/bin/amp`), `agent-browser` (with
+  `~/.agent-browser/config.json`), sandbox `~/.config/amp/AGENTS.md` and
+  `~/.local/share/amp/session.json`, headless systemd units, and helper scripts.
+- **Developer Tools**: bun, bunx, pnpm, yarn, corepack, uv, uvx, docker (with
+  `/etc/docker/daemon.json` configured for `amp-workload.slice`), glab, gh,
+  ripgrep, fzf, lsof, bc, time, bind (`dig`), vim, websocat, ImageMagick
+  (`magick`), and OpenSSH (with SSH commit signing).
 - **Nix**: Latest Nix installed via the official single-user installer
-  (`experimental-features = nix-command flakes`).
+  (`experimental-features = nix-command flakes`) with `/etc/profile.d/nix.sh`.
 - **Terminal & Portals**: tmux with Amp's `tmux-sync-env` helper; Node.js and npm
   for Portals.
-- **Permissions**: `user` (uid/gid 1000) with home directory `/home/user` and
-  passwordless `sudo` access to all users and groups.
+- **Permissions**: `user` (uid/gid 1000, in `wheel` and `docker` groups) with
+  home directory `/home/user` and passwordless `sudo` access to all users and
+  groups.
 
 ## Building from Source
 
@@ -147,15 +152,17 @@ Both the default official-mirror build and a BFSU-mirror build pass this check.
   VS Code, Blender) assume Debian `apt-get` and do not function on Arch. Chrome
   is preinstalled; other GUI tools should be installed with `paru`.
 - **Nix single-user setup**: Nix is installed with the latest official
-  single-user installer (`--no-daemon`, `--no-channel-add`) into user-owned `/nix`,
-  with `/usr/local/bin` symlinks and default flakes enabled.
+  single-user installer (`--no-daemon`, `--no-channel-add`,
+  `--no-modify-profile`) into user-owned `/nix`, with `/etc/profile.d/nix.sh`,
+  `/usr/local/bin` symlinks (excluding `nix-daemon`), and default flakes enabled.
 - **Agent Browser**: `agent-browser` is copied directly from Amp's published orb
   image so the Desktop/MCP runtime matches the official version.
 - **Amp systemd units & isolation**: Headless units and helper scripts
   (`amp-headless*`, `amp.slice`, `amp-control.slice`, `amp-workload.slice`,
   `amp-run-workload`) are copied from the official image. `websocat.service` is
   pointed at Arch's `sshd.service` and `/usr/local/bin/websocat`.
-- **Amp self-updates**: `/usr/local/bin/amp` points to `/home/user/.amp/bin/amp`,
+- **Amp self-updates**: `/usr/local/bin/amp` and
+  `/home/user/.local/share/amp/bin/amp` point to `/home/user/.amp/bin/amp`,
   allowing seamless in-place self-updates on startup.
 - **Package cleanup**: After paru is installed, the image uses paru for package
   operations and cleanup (`paru -Syu`, `paru -Scc`, and `--cleanafter` for AUR

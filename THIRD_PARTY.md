@@ -10,7 +10,7 @@ does not relicense them.
 | Google Chrome | Proprietary (`custom:chrome`), Google Chrome Terms of Service | <https://www.google.com/chrome> ; EULA at `/usr/share/licenses/google-chrome/eula_text.html` |
 | Amp CLI | Amp License Terms; no separate open-source license found | <https://ampcode.com/terms> |
 | `tmux-sync-env` | Amp helper; no separate license found | Copied from Amp's published orb image |
-| `agent-browser` | Apache-2.0 | <https://github.com/vercel-labs/agent-browser> ; license copied to `/usr/local/lib/node_modules/agent-browser/LICENSE` |
+| `agent-browser` | Apache-2.0 | <https://github.com/vercel-labs/agent-browser> ; licenses copied to `/usr/local/lib/node_modules/agent-browser/LICENSE` and `/usr/local/lib/node_modules/agent-browser/cli/src/native/a11y/LICENSE-axe-core*.txt` |
 | `labwc` and `labnag` | GPL-2.0-only | <https://github.com/labwc/labwc> |
 | `waymote-gateway` and `waymote-streamd` | MIT (Copyright (c) 2026 Tim Culverhouse) | Copied from Amp's published orb image |
 | `paru` | GPL-3.0-or-later | <https://github.com/Morganamilo/paru> |

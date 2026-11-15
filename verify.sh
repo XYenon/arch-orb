@@ -81,6 +81,7 @@ fi
 check "HOME is /home/user" test "$HOME" = "/home/user"
 check "/home/user is writable" test -w "$HOME"
 if [ "$(sudo -n id -u 2>/dev/null)" = "0" ]; then ok "passwordless sudo"; else bad "passwordless sudo"; fi
+check "user is in docker group" bash -c 'id -nG user | tr " " "\n" | grep -qx docker'
 check "/etc/machine-id is present" test -s /etc/machine-id
 
 section "Package manager and archlinuxcn"
@@ -106,6 +107,11 @@ if readlink -f /usr/local/bin/amp | grep -q '/home/user/.amp/bin/amp'; then
 else
 	bad "amp resolves to the updatable binary"
 fi
+if readlink -f /home/user/.local/share/amp/bin/amp | grep -q '/home/user/.amp/bin/amp'; then
+	ok "compatibility amp symlink resolves to the updatable binary"
+else
+	bad "compatibility amp symlink resolves to the updatable binary"
+fi
 if amp --version 2>/dev/null | grep -qE '^[0-9]'; then ok "amp --version"; else bad "amp --version"; fi
 check "amp orb bootstrap is available" bash -c 'amp orb bootstrap --help >/dev/null'
 check "amp binary is writable for self-updates" test -w /home/user/.amp/bin/amp
@@ -113,6 +119,10 @@ check "amp bin directory is writable" test -w /home/user/.amp/bin
 check "amp orb desktop ensure is available" bash -c 'amp orb desktop ensure --help >/dev/null'
 check "amp orb service is available" bash -c 'amp orb service --help >/dev/null'
 check "agent-browser runs" agent-browser --version
+check "agent-browser config installed" test -s /home/user/.agent-browser/config.json
+check "Amp sandbox AGENTS.md installed" test -s /home/user/.config/amp/AGENTS.md
+check "Amp session.json installed" test -s /home/user/.local/share/amp/session.json
+check "agent-browser axe-core licenses included" test -s /usr/local/lib/node_modules/agent-browser/cli/src/native/a11y/LICENSE-axe-core.txt
 
 section "Headless systemd units"
 check "amp.slice installed" test -s /etc/systemd/system/amp.slice
@@ -139,6 +149,7 @@ else
 	bad "sudo allows any target group"
 fi
 check "prepared-headless-release marker present" bash -c 'grep -q "^template " /home/user/.amp/prepared-headless-release 2>/dev/null'
+check "Docker daemon workload cgroup config installed" bash -c 'grep -q "amp-workload.slice" /etc/docker/daemon.json'
 check "no paru AUR clone baked in" test ! -e /home/user/.cache/paru
 
 section "Git and recommended tools"
@@ -155,16 +166,27 @@ check "openssh client installed" ssh -V
 
 section "Additional official-image tools"
 check "bun installed" bun --version
+check "bunx installed" bunx --version
 check "pnpm installed" pnpm --version
 check "yarn installed" yarn --version
 check "corepack installed" corepack --version
 check "uv installed" uv --version
+check "uvx installed" uvx --version
 check "glab installed" glab --version
+check "docker installed" docker --version
+check "lsof installed" lsof -v
+check "fzf installed" fzf --version
+check "bc installed" bc --version
+check "standalone time binary installed" test -x /usr/bin/time
+check "dig (bind) installed" dig -v
 check "ImageMagick magick installed" magick --version
 check "websocat installed" websocat --version
 check "vim installed" vim --version
 check "Nix installed" nix --version
 check "nix-shell installed" nix-shell --version
+check "Nix login profile script installed" test -s /etc/profile.d/nix.sh
+check "nix-daemon not linked in /usr/local/bin" test ! -e /usr/local/bin/nix-daemon
+check "no Nix installer script left in /tmp" test ! -e /tmp/nix-install.sh
 
 # This check expands inside bash -c, so the single quotes are intentional.
 # shellcheck disable=SC2016
