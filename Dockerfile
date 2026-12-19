@@ -84,14 +84,14 @@ RUN if [ "${ARCH_MIRROR}" = "https://geo.mirror.pkgbuild.com" ]; then \
       > /home/user/.bashrc \
  && chown -R user:user /home/user \
  && pacman -S --noconfirm --needed paru \
- && su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; yes | paru -Scc'
+ && rm -rf /var/cache/pacman/pkg/* /home/user/.cache/paru
 
 # paru owns the rest of package management. The base is already current from the
 # layer above, so this only installs the orb contract and Desktop packages and
 # clears the cache afterwards.
 RUN su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; paru -S --noconfirm --needed bash coreutils util-linux ca-certificates git sudo shadow systemd ncurses nodejs npm tmux curl wget ripgrep openssh github-cli jq procps-ng findutils which tar gzip xz zstd unzip python python-pip dpkg openssl base-devel libarchive xorg-xwayland dbus gsettings-desktop-schemas xsettingsd wlr-randr pulseaudio ffmpeg ttf-dejavu ttf-liberation adwaita-icon-theme fontconfig seatd libdisplay-info libliftoff libinput xcb-util-wm libxml2 mesa libxkbcommon labwc swaybg foot gtk3 at-spi2-core nss nspr libcups alsa-lib expat glib2 cairo pango libx11 libxcb libxcomposite libxdamage libxext libxfixes libxrandr libxrender libxss libxtst libxi libxcursor libxshmfence vulkan-icd-loader xdg-utils pciutils lsof fzf bc time bind docker bun pnpm yarn corepack uv glab imagemagick websocat vim; yes | paru -Scc'
+      'set -e; export HOME=/home/user USER=user LOGNAME=user; paru -S --noconfirm --needed bash coreutils util-linux ca-certificates git git-lfs sudo shadow systemd ncurses nodejs npm tmux curl wget ripgrep openssh github-cli jq procps-ng findutils which tar gzip xz zstd unzip python python-pip dpkg openssl base-devel libarchive xorg-xwayland dbus gsettings-desktop-schemas xsettingsd wlr-randr pulseaudio ffmpeg ttf-dejavu ttf-liberation adwaita-icon-theme fontconfig seatd libdisplay-info libliftoff libinput xcb-util-wm libxml2 mesa libxkbcommon labwc swaybg foot gtk3 at-spi2-core nss nspr libcups alsa-lib expat glib2 cairo pango libx11 libxcb libxcomposite libxdamage libxext libxfixes libxrandr libxrender libxss libxtst libxi libxcursor libxshmfence vulkan-icd-loader xdg-utils pciutils lsof fzf bc time bind docker bun pnpm yarn corepack uv glab imagemagick websocat vim' \
+ && rm -rf /var/cache/pacman/pkg/* /home/user/.cache/paru
 
 # Chrome comes from the AUR in its own layer: it is the part most likely to need
 # a fix, and a separate layer keeps those fixes from re-downloading the packages
@@ -101,8 +101,8 @@ RUN su -s /bin/bash user -c \
 # removes the package cache, but paru keeps its AUR clone, so that directory is
 # deleted here too and nothing historical is baked into the image.
 RUN su -s /bin/bash user -c \
-      'set -e; export HOME=/home/user USER=user LOGNAME=user; printf "1\n" | paru -S --noconfirm --needed --skipreview --cleanafter --removemake google-chrome; yes | paru -Scc' \
- && rm -rf /home/user/.cache/paru \
+      'set -e; export HOME=/home/user USER=user LOGNAME=user; printf "1\n" | paru -S --noconfirm --needed --skipreview --cleanafter --removemake google-chrome' \
+ && rm -rf /var/cache/pacman/pkg/* /home/user/.cache/paru \
  && ln -sf /usr/bin/google-chrome-stable /usr/bin/google-chrome \
  && chown root:root /opt/google/chrome/chrome-sandbox \
  && chmod 4755 /opt/google/chrome/chrome-sandbox \
