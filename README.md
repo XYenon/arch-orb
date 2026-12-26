@@ -71,10 +71,11 @@ This image targets `x86_64`. The Dockerfile and `verify.sh` are x86_64-specific
   `/home/user/.local/share/amp/bin/amp` (symlinks to the updatable
   `/home/user/.amp/bin/amp`), `agent-browser` (with
   `~/.agent-browser/config.json`), sandbox `~/.config/amp/AGENTS.md` and
-  `~/.local/share/amp/session.json`, headless systemd units, and helper scripts.
+  `~/.local/share/amp/session.json`, headless systemd units/preset,
+  `XDG_RUNTIME_DIR` runtime-dir config, and helper scripts.
 - **Developer Tools**: bun, bunx, pnpm, yarn, corepack, uv, uvx, docker (with
-  `/etc/docker/daemon.json` configured for `amp-workload.slice`), glab, gh,
-  ripgrep, fzf, lsof, bc, time, bind (`dig`), vim, websocat, ImageMagick
+  `/etc/docker/daemon.json` configured for `amp-workload.slice`), git-lfs, glab,
+  gh, ripgrep, fzf, lsof, bc, time, bind (`dig`), vim, websocat, ImageMagick
   (`magick`), and OpenSSH (with SSH commit signing).
 - **Nix**: Latest Nix installed via the official single-user installer
   (`experimental-features = nix-command flakes`) with `/etc/profile.d/nix.sh`.
@@ -141,10 +142,13 @@ Both the default official-mirror build and a BFSU-mirror build pass this check.
 
 ## Technical Notes
 
-- **Desktop runtime & libxml2 ABI**: The bundled `labwc` is a Debian build
-  requiring `libxml2.so.2` (which Arch's libxml2 no longer provides). The image
-  packages a pinned Arch archive of `libxml2` 2.13 and its ICU 76 dependency
-  inside `/opt/amp-wayland/lib/x86_64-linux-gnu` without touching system libraries.
+- **Desktop runtime & ABI compatibility**: The bundled `labwc` is a Debian
+  build requiring `libxml2.so.2` (which Arch's libxml2 no longer provides). The
+  image packages a pinned Arch archive of `libxml2` 2.13 and its ICU 76
+  dependency inside `/opt/amp-wayland/lib/x86_64-linux-gnu` without touching
+  system libraries, and drops the bundled Debian `libwayland` 1.23 libraries so
+  both `labwc` and Arch's newer `Xwayland` (`wl_fixes_interface`) use Arch's
+  system `libwayland`.
 - **Google Chrome AUR alias**: Chrome is installed via the AUR package
   (`google-chrome-stable`). An alias symlink `/usr/bin/google-chrome` is created
   to satisfy Amp's Desktop launch expectation.
@@ -157,16 +161,21 @@ Both the default official-mirror build and a BFSU-mirror build pass this check.
   `/usr/local/bin` symlinks (excluding `nix-daemon`), and default flakes enabled.
 - **Agent Browser**: `agent-browser` is copied directly from Amp's published orb
   image so the Desktop/MCP runtime matches the official version.
-- **Amp systemd units & isolation**: Headless units and helper scripts
-  (`amp-headless*`, `amp.slice`, `amp-control.slice`, `amp-workload.slice`,
-  `amp-run-workload`) are copied from the official image. `websocat.service` is
-  pointed at Arch's `sshd.service` and `/usr/local/bin/websocat`.
+- **Amp systemd units & isolation**: Headless units, `10-amp-orb.preset`,
+  masked units (`tmp.mount`, `chronyd-restricted.service`,
+  `systemd-network-generator.service`), `XDG_RUNTIME_DIR` runtime-dir config
+  (`/etc/tmpfiles.d/amp-user-runtime-dir.conf` and
+  `/etc/profile.d/amp-xdg-runtime-dir.sh`), and helper scripts (`amp-headless*`,
+  `amp.slice`, `amp-control.slice`, `amp-workload.slice`, `amp-run-workload`)
+  are synced from the official image. `websocat.service` and
+  `10-amp-orb.preset` are pointed at Arch's `sshd.service`/`sshd.socket` and
+  `/usr/local/bin/websocat`.
 - **Amp self-updates**: `/usr/local/bin/amp` and
   `/home/user/.local/share/amp/bin/amp` point to `/home/user/.amp/bin/amp`,
   allowing seamless in-place self-updates on startup.
-- **Package cleanup**: After paru is installed, the image uses paru for package
-  operations and cleanup (`paru -Syu`, `paru -Scc`, and `--cleanafter` for AUR
-  builds).
+- **Package cleanup**: After paru is installed, package installs go through
+  `paru` (with `--cleanafter --removemake` for AUR builds), and each layer
+  removes `/var/cache/pacman/pkg/*` and `/home/user/.cache/paru` directly.
 
 ## GitHub Actions
 

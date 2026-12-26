@@ -136,6 +136,17 @@ check "websocat.service enabled" test -L /etc/systemd/system/multi-user.target.w
 check "sshd.service enabled" test -L /etc/systemd/system/multi-user.target.wants/sshd.service
 check "websocat.service requires sshd.service" bash -c 'grep -qx "Requires=sshd.service" /etc/systemd/system/websocat.service'
 check "sshd stays in amp-control.slice" bash -c 'grep -qx "Slice=amp-control.slice" /etc/systemd/system/sshd.service.d/amp-control.conf'
+check "systemd preset installed" test -s /etc/systemd/system-preset/10-amp-orb.preset
+check "systemd preset disables sshd.socket" bash -c 'grep -qx "disable sshd.socket" /etc/systemd/system-preset/10-amp-orb.preset'
+for unit in tmp.mount chronyd-restricted.service systemd-network-generator.service; do
+	if [ "$(readlink "/etc/systemd/system/$unit" 2>/dev/null)" = "/dev/null" ]; then
+		ok "$unit masked"
+	else
+		bad "$unit masked"
+	fi
+done
+check "user runtime dir tmpfiles config installed" test -s /etc/tmpfiles.d/amp-user-runtime-dir.conf
+check "XDG_RUNTIME_DIR profile script installed" test -s /etc/profile.d/amp-xdg-runtime-dir.sh
 check "systemd-run at /usr/bin/systemd-run" test -x /usr/bin/systemd-run
 check "websocat at /usr/local/bin/websocat" test -x /usr/local/bin/websocat
 check "amp-run-workload executable" test -x /usr/local/bin/amp-run-workload
@@ -160,6 +171,8 @@ else
 	bad "git >= 2.34 ($GIT_VERSION)"
 fi
 check "git at /usr/bin/git" test -x /usr/bin/git
+check "git-lfs installed" git-lfs --version
+check "git-lfs system filter not enabled" bash -c '! git config --system --get-regexp "^filter\.lfs\."'
 check "gh installed" gh --version
 check "ripgrep installed" rg --version
 check "openssh client installed" ssh -V
